@@ -14,16 +14,16 @@ func init() {
 	MustRegisterDispatcher(context.Background(), "log", NewLogDispatcher)
 }
 
-// DefaultMaxLogBodyLength is the default maximum number of bytes of a message body written to the log.
-const DefaultMaxLogBodyLength = 4096
+// default_max_len is the default maximum number of bytes of a message body written to the log.
+const default_max_len = 4096
 
 // LogDispatcher implements the `webhookd.WebhookDispatcher` interface for dispatching messages to a `log.Logger` instance.
 type LogDispatcher struct {
 	webhookd.WebhookDispatcher
 	// logger is the `log.Logger` instance associated with the dispatcher.
 	logger *log.Logger
-	// maxBodyLength is the maximum number of bytes of a message body to log. Zero means no limit.
-	maxBodyLength int
+	// max_body_length is the maximum number of bytes of a message body to log. Zero means no limit.
+	max_body_length int
 }
 
 // NewLogDispatcher returns a new `LogDispatcher` instance configured by 'uri' in the form of:
@@ -42,7 +42,7 @@ func NewLogDispatcher(ctx context.Context, uri string) (webhookd.WebhookDispatch
 		return nil, fmt.Errorf("Failed to parse URI, %w", err)
 	}
 
-	max_length := DefaultMaxLogBodyLength
+	max_length := default_max_len
 
 	q_max := u.Query().Get("max-body-length")
 
@@ -63,15 +63,14 @@ func NewLogDispatcher(ctx context.Context, uri string) (webhookd.WebhookDispatch
 
 // NewLogDispatcher returns a new `LogDispatcher` instance that dispatches messages to 'logger'.
 func NewLogDispatcherWithLogger(ctx context.Context, logger *log.Logger) (webhookd.WebhookDispatcher, error) {
-
-	return newLogDispatcher(logger, DefaultMaxLogBodyLength), nil
+	return newLogDispatcher(logger, default_max_len), nil
 }
 
 func newLogDispatcher(logger *log.Logger, max_length int) *LogDispatcher {
 
 	return &LogDispatcher{
 		logger:        logger,
-		maxBodyLength: max_length,
+		max_body_length: max_length,
 	}
 }
 
@@ -80,8 +79,8 @@ func (d *LogDispatcher) Dispatch(ctx context.Context, body []byte) *webhookd.Web
 
 	body_str := string(body)
 
-	if d.maxBodyLength > 0 && len(body_str) > d.maxBodyLength {
-		body_str = body_str[:d.maxBodyLength]
+	if d.max_body_length > 0 && len(body_str) > d.max_body_length {
+		body_str = body_str[:d.max_body_length]
 		d.logger.Printf("%q (truncated, %d bytes total)", body_str, len(body))
 		return nil
 	}
