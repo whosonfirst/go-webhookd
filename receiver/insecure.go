@@ -16,14 +16,14 @@ func init() {
 	MustRegisterReceiver(context.Background(), "insecure", NewInsecureReceiver)
 }
 
-// DefaultMaxBodyLength is the default maximum number of bytes accepted in a request body.
-const DefaultMaxBodyLength int64 = 10 * 1024 * 1024
+// default_max_len is the default maximum number of bytes accepted in a request body.
+const default_max_len int64 = 10 * 1024 * 1024
 
 // InsecureReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
 type InsecureReceiver struct {
 	webhookd.WebhookReceiver
-	// maxBodyLength is the maximum number of bytes accepted in a request body. Zero means no limit.
-	maxBodyLength int64
+	// max_body_length is the maximum number of bytes accepted in a request body. Zero means no limit.
+	max_body_length int64
 }
 
 // NewInsecureReceiver returns a new `InsecureReceiver` instance configured by 'uri' in the form of:
@@ -40,7 +40,7 @@ func NewInsecureReceiver(ctx context.Context, uri string) (webhookd.WebhookRecei
 		return nil, fmt.Errorf("Failed to parse URI, %w", err)
 	}
 
-	max_length := DefaultMaxBodyLength
+	max_length := default_max_len
 
 	q_max := u.Query().Get("max-body-length")
 
@@ -56,7 +56,7 @@ func NewInsecureReceiver(ctx context.Context, uri string) (webhookd.WebhookRecei
 	}
 
 	wh := InsecureReceiver{
-		maxBodyLength: max_length,
+		max_body_length: max_length,
 	}
 
 	return wh, nil
@@ -83,8 +83,8 @@ func (wh InsecureReceiver) Receive(ctx context.Context, req *http.Request) ([]by
 
 	body_reader := req.Body
 
-	if wh.maxBodyLength > 0 {
-		body_reader = http.MaxBytesReader(nil, req.Body, wh.maxBodyLength)
+	if wh.max_body_length > 0 {
+		body_reader = http.MaxBytesReader(nil, req.Body, wh.max_body_length)
 	}
 
 	body, err := io.ReadAll(body_reader)
