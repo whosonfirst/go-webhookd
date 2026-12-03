@@ -174,6 +174,10 @@ func (d *WebhookDaemon) AddWebhooksFromConfig(ctx context.Context, cfg *config.W
 			sendto = append(sendto, dispatcher)
 		}
 
+		if len(sendto) == 0 {
+			return fmt.Errorf("No active dispatchers at offset %d", i+1)
+		}
+
 		wh, err := webhook.NewWebhook(ctx, hook.Endpoint, receiver, steps, sendto)
 
 		if err != nil {
@@ -203,6 +207,16 @@ func (d *WebhookDaemon) AddWebhook(ctx context.Context, wh webhook.Webhook) erro
 
 	d.webhooks[endpoint] = wh
 	return nil
+}
+
+// webhookErrorStatus returns 'code' if it is a valid HTTP status code and 500 otherwise.
+func webhookErrorStatus(code int) int {
+
+	if code < 100 || code > 999 {
+		return http.StatusInternalServerError
+	}
+
+	return code
 }
 
 // HandlerFunc() returns a `http.HandlerFunc` that handles HTTP (webhook) requests and response for 'd'.
@@ -255,7 +269,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 				return
 			default:
 				logger.Error("Receiver step failed", "error", err)
-				http.Error(rsp, err.Error(), err.Code)
+				http.Error(rsp, err.Error(), webhookErrorStatus(err.Code))
 				return
 			}
 		}
@@ -278,7 +292,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 					return
 				default:
 					logger.Error("Transformation step at failed", "step", fmt.Sprintf("%T", step), "offset", idx, "error", err)
-					http.Error(rsp, err.Error(), err.Code)
+					http.Error(rsp, err.Error(), webhookErrorStatus(err.Code))
 					return
 				}
 			}
@@ -295,46 +309,36 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 
 		ta = time.Now()
 
-		wg := new(sync.WaitGroup)
-		ch := make(chan *webhookd.WebhookError)
+		var wg sync.WaitGroup
+		var mu sync.Mutex
+		errors := make([]string, 0)
 
 		for idx, d := range wh.Dispatchers() {
 
 			wg.Add(1)
 
-			go func(idx int, d webhookd.WebhookDispatcher, body []byte) {
+			go func(idx int, dsp webhookd.WebhookDispatcher, body []byte) {
 
 				defer wg.Done()
 
-				err = d.Dispatch(ctx, body)
+				err := d.Dispatch(ctx, body)
 
 				if err != nil {
 
 					switch err.Code {
 					case webhookd.UnhandledEvent, webhookd.HaltEvent:
-						logger.Info("Dispatch step returned non-fatal error and exiting", "step", fmt.Sprintf("%T", d), "offset", idx, "error", err)
-						return
+						logger.Info("Dispatch step returned non-fatal error and exiting", "step", fmt.Sprintf("%T", dsp), "offset", idx, "error", err)
 					default:
-						logger.Error("Dispatch step failed", "step", fmt.Sprintf("%T", d), "offset", idx, "error", err)
-						ch <- err
+						logger.Error("Dispatch step failed", "step", fmt.Sprintf("%T", dsp), "offset", idx, "error", err)
+
+						mu.Lock()
+						errors = append(errors, err.Error())
+						mu.Unlock()
 					}
 				}
 
 			}(idx, d, body)
 		}
-
-		// https://github.com/whosonfirst/go-webhookd/issues/14
-		// this is broken as in len(errors) will always be zero even if
-		// there are errors (20190214/thisisaaronland)
-
-		errors := make([]string, 0)
-
-		go func() {
-
-			for e := range ch {
-				errors = append(errors, e.Error())
-			}
-		}()
 
 		wg.Wait()
 

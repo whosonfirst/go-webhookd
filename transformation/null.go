@@ -16,7 +16,7 @@ type NullTransformation struct {
 	webhookd.WebhookTransformation
 }
 
-// NewInsecureTransformation returns a new `NullTransformation` instance configured by 'uri' in the form of:
+// NewNullTransformation returns a new `NullTransformation` instance configured by 'uri' in the form of:
 //
 //	null://
 func NewNullTransformation(ctx context.Context, uri string) (webhookd.WebhookTransformation, error) {

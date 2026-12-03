@@ -12,7 +12,7 @@ func init() {
 	MustRegisterReceiver(context.Background(), "insecure", NewInsecureReceiver)
 }
 
-// LogReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
+// InsecureReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
 type InsecureReceiver struct {
 	webhookd.WebhookReceiver
 }
@@ -31,7 +31,7 @@ func (wh InsecureReceiver) Receive(ctx context.Context, req *http.Request) ([]by
 
 	select {
 	case <-ctx.Done():
-		return nil, nil
+		return nil, &webhookd.WebhookError{Code: http.StatusServiceUnavailable, Message: ctx.Err().Error()}
 	default:
 		// pass
 	}
@@ -49,7 +49,7 @@ func (wh InsecureReceiver) Receive(ctx context.Context, req *http.Request) ([]by
 
 	if err != nil {
 
-		code := http.StatusInternalServerError
+		code := http.StatusBadRequest
 		message := err.Error()
 
 		err := &webhookd.WebhookError{Code: code, Message: message}
