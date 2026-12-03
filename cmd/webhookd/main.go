@@ -5,8 +5,10 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/sfomuseum/go-flags/flagset"
@@ -46,7 +48,7 @@ func main() {
 	cfg, err := config.NewConfigFromURI(ctx, config_uri)
 
 	if err != nil {
-		log.Fatalf("Failed to load config %s, %v", config_uri, err)
+		log.Fatalf("Failed to load config %s, %s", redactURI(config_uri), strings.ReplaceAll(err.Error(), config_uri, redactURI(config_uri)))
 	}
 
 	wh_daemon, err := daemon.NewWebhookDaemonFromConfig(ctx, cfg)
@@ -60,4 +62,22 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to start webhook daemon, %v", err)
 	}
+}
+
+// redactURI returns 'uri' without its credentials or query parameters (which may contain secrets).
+// If 'uri' can not be parsed only its scheme (if any) is returned.
+func redactURI(uri string) string {
+
+	u, err := url.Parse(uri)
+
+	if err != nil {
+		scheme, _, _ := strings.Cut(uri, ":")
+		return scheme + ":<redacted>"
+	}
+
+	u.User = nil
+	u.RawQuery = ""
+	u.Fragment = ""
+
+	return u.String()
 }

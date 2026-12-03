@@ -31,7 +31,7 @@ func TestNewLogDispatcherWithLogger(t *testing.T) {
 
 	var buf bytes.Buffer
 
-	logger := log.New(&buf, "testing ", log.Lshortfile)
+	logger := log.New(&buf, "testing ", 0)
 
 	d, err := NewLogDispatcherWithLogger(ctx, logger)
 
@@ -45,7 +45,7 @@ func TestNewLogDispatcherWithLogger(t *testing.T) {
 		t.Fatalf("Failed to dispatch message, %v", err2)
 	}
 
-	expected := "testing log.go:45: hello world"
+	expected := `testing "hello world"`
 	output := strings.TrimSpace(buf.String())
 
 	if output != expected {

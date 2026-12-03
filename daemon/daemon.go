@@ -269,7 +269,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 				return
 			default:
 				logger.Error("Receiver step failed", "error", err)
-				http.Error(rsp, err.Error(), webhookErrorStatus(err.Code))
+				http.Error(rsp, http.StatusText(webhookErrorStatus(err.Code)), webhookErrorStatus(err.Code))
 				return
 			}
 		}
@@ -292,7 +292,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 					return
 				default:
 					logger.Error("Transformation step at failed", "step", fmt.Sprintf("%T", step), "offset", idx, "error", err)
-					http.Error(rsp, err.Error(), webhookErrorStatus(err.Code))
+					http.Error(rsp, http.StatusText(webhookErrorStatus(err.Code)), webhookErrorStatus(err.Code))
 					return
 				}
 			}
@@ -311,7 +311,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 
 		var wg sync.WaitGroup
 		var mu sync.Mutex
-		errors := make([]string, 0)
+		failed := false
 
 		for idx, d := range wh.Dispatchers() {
 
@@ -332,7 +332,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 						logger.Error("Dispatch step failed", "step", fmt.Sprintf("%T", dsp), "offset", idx, "error", err)
 
 						mu.Lock()
-						errors = append(errors, err.Error())
+						failed = true
 						mu.Unlock()
 					}
 				}
@@ -342,10 +342,8 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 
 		wg.Wait()
 
-		if len(errors) > 0 {
-
-			msg := strings.Join(errors, "\n\n")
-			http.Error(rsp, msg, http.StatusInternalServerError)
+		if failed {
+			http.Error(rsp, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}
 
@@ -371,7 +369,7 @@ func (d *WebhookDaemon) HandlerFunc() (http.HandlerFunc, error) {
 
 			if debug != "" {
 				rsp.Header().Set("Content-Type", "text/plain")
-				rsp.Header().Set("Access-Control-Allow-Origin", "*")
+				rsp.Header().Set("X-Content-Type-Options", "nosniff")
 				rsp.Write(body)
 			}
 		}
