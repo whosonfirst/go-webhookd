@@ -8,13 +8,7 @@ import (
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterDispatcher(ctx, "log", NewLogDispatcher)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterDispatcher(context.Background(), "log", NewLogDispatcher)
 }
 
 // LogDispatcher implements the `webhookd.WebhookDispatcher` interface for dispatching messages to a `log.Logger` instance.

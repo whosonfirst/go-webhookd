@@ -7,13 +7,7 @@ import (
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterDispatcher(ctx, "null", NewNullDispatcher)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterDispatcher(context.Background(), "null", NewNullDispatcher)
 }
 
 // NullDispatcher implements the `webhookd.WebhookDispatcher` interface for dispatching messages to nowhere.

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/aaronland/go-http/v4/server"
-	"github.com/aaronland/go-http/v4/slog"
+	"github.com/aaronland/go-http/v5/server"
+	"github.com/aaronland/go-http/v5/slog"
 	"github.com/whosonfirst/go-webhookd/v4"
 	"github.com/whosonfirst/go-webhookd/v4/config"
 	"github.com/whosonfirst/go-webhookd/v4/dispatcher"

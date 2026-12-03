@@ -11,13 +11,7 @@ import (
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterTransformation(ctx, "chicken", NewChickenTransformation)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterTransformation(context.Background(), "chicken", NewChickenTransformation)
 }
 
 // ChickenTransformation implements the `webhookd.WebhookTransformation` interface for transforming messages using the `aaronland/go-chicken` package.

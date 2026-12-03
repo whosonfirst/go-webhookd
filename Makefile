@@ -16,8 +16,8 @@ cli:
 	go build -mod $(GOMOD) -ldflags="$(LDFLAGS)" -o bin/webhookd-flatten-config cmd/webhookd-flatten-config/main.go
 	go build -mod $(GOMOD) -ldflags="$(LDFLAGS)" -o bin/webhookd-inflate-config cmd/webhookd-inflate-config/main.go
 
-local-scan:
-	/usr/local/bin/sonar-scanner/bin/sonar-scanner -Dsonar.projectKey=go-webhookd -Dsonar.sources=. -Dsonar.host.url=http://localhost:9000 -Dsonar.login=$(TOKEN)
-
 godoc:
 	godoc -http=:6060
+
+bump-http:
+	find . -name '*.go' | xargs perl -i -p -e 's/github.com\/aaronland\/go-http\/$(OLD)/github.com\/aaronland\/go-http\/$(NEW)/g'

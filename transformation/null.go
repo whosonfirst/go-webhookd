@@ -7,13 +7,7 @@ import (
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterTransformation(ctx, "null", NewNullTransformation)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterTransformation(context.Background(), "null", NewNullTransformation)
 }
 
 // NullTransformation implements the `webhookd.WebhookTransformation` interface for a no-op transformation meaning

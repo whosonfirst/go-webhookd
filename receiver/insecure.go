@@ -9,13 +9,7 @@ import (
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterReceiver(ctx, "insecure", NewInsecureReceiver)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterReceiver(context.Background(), "insecure", NewInsecureReceiver)
 }
 
 // LogReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
