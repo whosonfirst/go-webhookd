@@ -3,95 +3,38 @@ package receiver
 
 import (
 	"context"
-	"fmt"
-	"net/url"
-	"sort"
 
-	"github.com/aaronland/go-roster"
+	"github.com/aaronland/go-roster/v2"
 	"github.com/whosonfirst/go-webhookd/v4"
 )
 
-// receiver is a `aaronland/go-roster.Roster` instance used to maintain a list of registered `webhookd.WebhookReceiver` initialization functions.
-var receivers roster.Roster
+// registry maps URI schemes to Receiver initialization functions.
+var registry = roster.NewRegistry[webhookd.WebhookReceiver]()
 
-// ReceiverInitializationFunc is a function used to initialize an implementation of the `webhookd.WebhookReceiver` interface.
-type ReceiverInitializationFunc func(ctx context.Context, uri string) (webhookd.WebhookReceiver, error)
+// ReceiverInitializationFunc is a function used to create a Receiver from a URI.
+type ReceiverInitializationFunc = roster.Factory[webhookd.WebhookReceiver]
 
-// NewReceiver() returns a new `webhookd.WebhookReceiver` instance derived from 'uri'. The semantics of and requirements for
-// 'uri' as specific to the package implementing the interface.
+// MustRegisterReceiver is like RegisterReceiver but panics if registration fails.
+func MustRegisterReceiver(ctx context.Context, scheme string, fn ReceiverInitializationFunc) {
+
+	err := RegisterReceiver(ctx, scheme, fn)
+
+	if err != nil {
+		panic(err)
+	}
+}
+
+// RegisterReceiver registers 'fn' as the function used to create Receiver instances for 'scheme'.
+func RegisterReceiver(ctx context.Context, scheme string, fn ReceiverInitializationFunc) error {
+	return registry.Register(ctx, scheme, fn)
+}
+
+// NewReceiver returns a new Receiver for 'uri', using the initialization function registered for its scheme.
 func NewReceiver(ctx context.Context, uri string) (webhookd.WebhookReceiver, error) {
-
-	err := ensureReceiverRoster()
-
-	if err != nil {
-		return nil, fmt.Errorf("Failed to ensure receiver roster, %w", err)
-	}
-
-	parsed, err := url.Parse(uri)
-
-	if err != nil {
-		return nil, fmt.Errorf("Failed to parse URI, %w", err)
-	}
-
-	scheme := parsed.Scheme
-
-	i, err := receivers.Driver(ctx, scheme)
-
-	if err != nil {
-		return nil, fmt.Errorf("Failed to find initialization function for '%s', %w", scheme, err)
-	}
-
-	init_func := i.(ReceiverInitializationFunc)
-	return init_func(ctx, uri)
+	return registry.New(ctx, uri)
 }
 
-// RegisterReceiver() associates 'scheme' with 'init_func' in an internal list of avilable `webhookd.WebhookReceiver` implementations.
-func RegisterReceiver(ctx context.Context, scheme string, init_func ReceiverInitializationFunc) error {
-
-	err := ensureReceiverRoster()
-
-	if err != nil {
-		return fmt.Errorf("Failed to ensure receiver roster, %w", err)
-	}
-
-	return receivers.Register(ctx, scheme, init_func)
-}
-
-// ensureReceiverRoster() ensures that a `aaronland/go-roster.Roster` instance used to maintain a list of registered `webhookd.WebhookReceiver`
-// initialization functions is present
-func ensureReceiverRoster() error {
-
-	if receivers == nil {
-
-		r, err := roster.NewDefaultRoster()
-
-		if err != nil {
-			return fmt.Errorf("Failed to create new roster, %w", err)
-		}
-
-		receivers = r
-	}
-
-	return nil
-}
-
-// Receivers() returns the list of schemes that have been "registered".
-// This method is deprecated and you should use `Schemes()` instead.
-func Receivers() []string {
-	return Schemes()
-}
-
-// Schemes() returns the list of schemes that have been "registered".
+// Schemes returns the list of registered receiver schemes.
 func Schemes() []string {
-	ctx := context.Background()
-	drivers := receivers.Drivers(ctx)
-
-	schemes := make([]string, len(drivers))
-
-	for idx, dr := range drivers {
-		schemes[idx] = fmt.Sprintf("%s://", dr)
-	}
-
-	sort.Strings(schemes)
-	return schemes
+	return registry.Schemes(context.Background())
 }

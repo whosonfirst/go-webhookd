@@ -3,7 +3,7 @@ package config
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	_ "log"
@@ -65,16 +65,15 @@ func NewConfigFromURI(ctx context.Context, uri string) (*WebhookConfig, error) {
 // string.
 func NewConfigFromReader(ctx context.Context, r io.Reader) (*WebhookConfig, error) {
 
-	var cfg *WebhookConfig
+	var cfg WebhookConfig
 
-	dec := json.NewDecoder(r)
-	err := dec.Decode(&cfg)
+	err := json.UnmarshalRead(r, &cfg)
 
 	if err != nil {
 		return nil, fmt.Errorf("Failed to decode config, %w", err)
 	}
 
-	return cfg, nil
+	return &cfg, nil
 }
 
 // GetReceiverConfigByName returns the receiver URI for 'name'.

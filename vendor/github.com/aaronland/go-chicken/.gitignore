@@ -1,7 +1,8 @@
 *~
-pkg
 *.json
-src
-!vendor/src
+bin
+go.work*
+work
 bin/chicken*
 bin/rooster*
+.DS_Store

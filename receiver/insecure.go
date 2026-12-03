@@ -2,33 +2,63 @@ package receiver
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/whosonfirst/go-webhookd/v4"
 )
 
 func init() {
-
-	ctx := context.Background()
-	err := RegisterReceiver(ctx, "insecure", NewInsecureReceiver)
-
-	if err != nil {
-		panic(err)
-	}
+	MustRegisterReceiver(context.Background(), "insecure", NewInsecureReceiver)
 }
 
-// LogReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
+// default_max_len is the default maximum number of bytes accepted in a request body.
+const default_max_len int64 = 10 * 1024 * 1024
+
+// InsecureReceiver implements the `webhookd.WebhookReceiver` interface for receiving webhook messages in an insecure fashion.
 type InsecureReceiver struct {
 	webhookd.WebhookReceiver
+	// max_body_length is the maximum number of bytes accepted in a request body. Zero means no limit.
+	max_body_length int64
 }
 
 // NewInsecureReceiver returns a new `InsecureReceiver` instance configured by 'uri' in the form of:
 //
-//	insecure://
+//	insecure://?max-body-length={BYTES}
+//
+// The optional `max-body-length` parameter is the maximum number of bytes accepted in a request body
+// (default: 10485760). A value of 0 disables the limit.
 func NewInsecureReceiver(ctx context.Context, uri string) (webhookd.WebhookReceiver, error) {
 
-	wh := InsecureReceiver{}
+	u, err := url.Parse(uri)
+
+	if err != nil {
+		return nil, fmt.Errorf("Failed to parse URI, %w", err)
+	}
+
+	max_length := default_max_len
+
+	q_max := u.Query().Get("max-body-length")
+
+	if q_max != "" {
+
+		v, err := strconv.ParseInt(q_max, 10, 64)
+
+		if err != nil || v < 0 {
+			return nil, fmt.Errorf("Invalid max-body-length parameter '%s'", q_max)
+		}
+
+		max_length = v
+	}
+
+	wh := InsecureReceiver{
+		max_body_length: max_length,
+	}
+
 	return wh, nil
 }
 
@@ -37,7 +67,7 @@ func (wh InsecureReceiver) Receive(ctx context.Context, req *http.Request) ([]by
 
 	select {
 	case <-ctx.Done():
-		return nil, nil
+		return nil, &webhookd.WebhookError{Code: http.StatusServiceUnavailable, Message: ctx.Err().Error()}
 	default:
 		// pass
 	}
@@ -51,13 +81,25 @@ func (wh InsecureReceiver) Receive(ctx context.Context, req *http.Request) ([]by
 		return nil, err
 	}
 
-	body, err := io.ReadAll(req.Body)
+	body_reader := req.Body
+
+	if wh.max_body_length > 0 {
+		body_reader = http.MaxBytesReader(nil, req.Body, wh.max_body_length)
+	}
+
+	body, err := io.ReadAll(body_reader)
 
 	if err != nil {
 
-		code := http.StatusInternalServerError
+		code := http.StatusBadRequest
 		message := err.Error()
 
+		var max_err *http.MaxBytesError
+
+		if errors.As(err, &max_err) {
+			code = http.StatusRequestEntityTooLarge
+			message = "Request body too large"
+		}
 		err := &webhookd.WebhookError{Code: code, Message: message}
 		return nil, err
 	}
